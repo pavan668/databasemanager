@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Database Manager</title>
+  <style>
+    table, th, td { border: 1px solid black; border-collapse: collapse; padding: 5px; }
+    button { margin: 5px; }
+  </style>
+</head>
+<body>
+  <h2>Create Table</h2>
+  <input type="text" id="tableName" placeholder="Enter table name">
+  <button onclick="createTable()">Create Table</button>
+
+  <h3>Tables</h3>
+  <ul id="tablesList"></ul>
+
+  <div id="tableView"></div>
+
+  <script>
+    const API = "http://localhost:5000";
+    let currentTable = "";
+
+    async function createTable() {
+      let tableName = document.getElementById("tableName").value.trim();
+      if (!tableName) { alert("Enter table name!"); return; }
+
+      let res = await fetch(`${API}/createTable`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tableName })
+      });
+      let data = await res.json();
+      alert(data.message);
+      showTables(tableName);
+    }
+
+    function showTables(tableName) {
+      let list = document.getElementById("tablesList");
+      let li = document.createElement("li");
+      li.innerHTML = `<a href="#" onclick="openTable('${tableName}')">${tableName}</a>`;
+      list.appendChild(li);
+    }
+
+    async function openTable(table) {
+      currentTable = table;
+      let res = await fetch(`${API}/records/${table}`);
+      let records = await res.json();
+
+      let html = `<h3>${table}</h3>
+                  <button onclick="showInsertForm()">Insert Record</button>
+                  <table>
+                    <tr>
+                      <th>ID</th>
+                      <th>Name</th>
+                      <th>Email</th>
+                      <th>Phone</th>
+                      <th>Created At</th>
+                      <th>Updated At</th>
+                      <th>Action</th>
+                    </tr>`;
+
+      records.forEach(r => {
+        html += `<tr>
+                   <td>${r.id}</td>
+                   <td>${r.name}</td>
+                   <td>${r.email}</td>
+                   <td>${r.phonenumber}</td>
+                   <td>${r.created_at}</td>
+                   <td>${r.updated_at}</td>
+                   <td><button onclick="deleteRecord(${r.id})">Delete</button></td>
+                 </tr>`;
+      });
+
+      html += "</table>";
+      document.getElementById("tableView").innerHTML = html;
+    }
+
+    function showInsertForm() {
+      let name = prompt("Enter name:");
+      let email = prompt("Enter email:");
+      let phone = prompt("Enter phone:");
+
+      fetch(`${API}/insert/${currentTable}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, phonenumber: phone })
+      }).then(res => res.json()).then(() => openTable(currentTable));
+    }
+
+    function deleteRecord(id) {
+      if (confirm("Delete record?")) {
+        fetch(`${API}/delete/${currentTable}/${id}`, { method: "DELETE" })
+          .then(res => res.json())
+          .then(() => openTable(currentTable));
+      }
+    }
+  </script>
+</body>
+</html>
